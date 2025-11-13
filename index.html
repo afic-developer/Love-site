@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>A little secret</title>
+  <style>
+    :root {
+      --bg: #0b0f1a;
+      --ink: #cbd5e1;
+      --accent: #ff3d6e;
+      --glow: rgba(255, 61, 110, 0.18);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      display: grid; place-items: center;
+      background: radial-gradient(1000px 600px at 20% 10%, #101527, var(--bg));
+      color: var(--ink); font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial;
+    }
+    .card {
+      width: min(720px, 90vw); padding: 28px 28px 32px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      box-shadow: 0 30px 80px var(--glow);
+      backdrop-filter: blur(10px);
+    }
+    h1 { margin: 0 0 8px; font-weight: 700; letter-spacing: 0.2px; }
+    p { margin: 8px 0 18px; line-height: 1.6; }
+    .reveal-zone {
+      position: relative; overflow: hidden;
+      border-radius: 16px; height: 220px;
+      background: conic-gradient(from 180deg at 50% 50%, #0f1426, #0f1426 40%, #161b2e 60%, #0f1426 100%);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    /* Hidden message */
+    .love {
+      position: absolute; inset: 0;
+      display: grid; place-items: center;
+      font-size: clamp(28px, 6vw, 64px);
+      font-weight: 800; letter-spacing: 4px;
+      -webkit-text-stroke: 2px rgba(255,255,255,0.06);
+      color: transparent;
+      text-shadow:
+        0 0 0 rgba(0,0,0,0),
+        0 0 0 rgba(0,0,0,0);
+      transition: filter 0.4s ease;
+      filter: blur(10px) brightness(0.7);
+    }
+    /* Light brush that reveals */
+    .brush {
+      position: absolute; width: 220px; height: 220px;
+      border-radius: 50%;
+      background: radial-gradient(closest-side, rgba(255,255,255,0.85), rgba(255,255,255,0.05) 60%, transparent 75%);
+      box-shadow: 0 0 60px 30px rgba(255,255,255,0.12);
+      mix-blend-mode: screen;
+      pointer-events: none;
+      opacity: 0; transition: opacity 0.3s ease;
+    }
+    .btns { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+    button {
+      all: unset; cursor: pointer;
+      padding: 12px 16px; border-radius: 12px;
+      color: white; font-weight: 600;
+      background: linear-gradient(135deg, var(--accent), #ff7aa0);
+      box-shadow: 0 10px 30px var(--glow);
+    }
+    .ghost { background: rgba(255,255,255,0.08); box-shadow: none; border: 1px solid rgba(255,255,255,0.12); }
+    .seen {
+      text-align: center; padding: 24px; border-radius: 12px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+    }
+    .note { font-size: 13px; opacity: 0.7; }
+    /* Fancy stroke+fill when fully revealed */
+    .love.revealed {
+      color: #ffffff;
+      text-shadow:
+        0 0 18px rgba(255,255,255,0.35),
+        0 0 46px rgba(255, 61, 110, 0.22);
+      filter: blur(0) brightness(1);
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <h1>একটা ছোট্ট সিক্রেট</h1>
+    <p id="intro">এই জায়গায় হালকা আলো ঘুরলে কিছু দেখা যাবে। Ready?</p>
+
+    <div class="reveal-zone" id="zone">
+      <div class="love" id="love">I&nbsp;LOVE&nbsp;YOU</div>
+      <div class="brush" id="brush"></div>
+    </div>
+
+    <div class="btns" id="actions">
+      <button id="start">আলো জ্বালাও</button>
+      <button class="ghost" id="reveal">পুরোটাই দেখাও</button>
+    </div>
+
+    <div class="seen" id="seen" style="display:none;">
+      <h3>এই সিক্রেটটা দেখা হয়ে গেছে</h3>
+      <p class="note">এই পেজটা একবারের জন্য ছিল। তবু মনে রাখতে পারো—কথাটা সত্যি ছিল।</p>
+    </div>
+  </div>
+
+  <script>
+    // One-time logic keyed by URL token (e.g., ?t=abcd123)
+    const params = new URLSearchParams(location.search);
+    const token = params.get('t') || 'default';
+    const SEEN_KEY = 'love_seen_' + token;
+
+    const seen = localStorage.getItem(SEEN_KEY) === 'yes';
+    const card = document.getElementById('card');
+    const intro = document.getElementById('intro');
+    const actions = document.getElementById('actions');
+    const zone = document.getElementById('zone');
+    const brush = document.getElementById('brush');
+    const love = document.getElementById('love');
+    const seenBox = document.getElementById('seen');
+
+    function showSeen() {
+      zone.style.display = 'none';
+      actions.style.display = 'none';
+      intro.textContent = 'কোথাও একবার আলো জ্বলে উঠেছিল…';
+      seenBox.style.display = 'block';
+    }
+
+    if (seen) {
+      showSeen();
+    } else {
+      // Interaction: move brush with mouse/touch
+      let started = false;
+
+      function moveBrush(x, y) {
+        const rect = zone.getBoundingClientRect();
+        const bx = x - rect.left - brush.offsetWidth / 2;
+        const by = y - rect.top - brush.offsetHeight / 2;
+        brush.style.transform = `translate(${bx}px, ${by}px)`;
+      }
+
+      zone.addEventListener('mousemove', (e) => {
+        if (!started) return;
+        brush.style.opacity = 1;
+        moveBrush(e.clientX, e.clientY);
+      });
+
+      zone.addEventListener('touchmove', (e) => {
+        if (!started) return;
+        brush.style.opacity = 1;
+        const t = e.touches[0];
+        moveBrush(t.clientX, t.clientY);
+      }, {passive: true});
+
+      document.getElementById('start').addEventListener('click', () => {
+        started = true;
+        intro.textContent = 'আলোটা যেখানে যাবে, ভালোবাসা সেখানেই দেখা দেবে।';
+      });
+
+      document.getElementById('reveal').addEventListener('click', () => {
+        love.classList.add('revealed');
+        brush.style.opacity = 0.2;
+        intro.textContent = 'এটাই ছিল কথাটা—স্লো, কিন্তু পরিষ্কার।';
+        // Mark as seen after full reveal
+        localStorage.setItem(SEEN_KEY, 'yes');
+        setTimeout(() => showSeen(), 4000);
+      });
+    }
+  </script>
+</body>
+</html>
